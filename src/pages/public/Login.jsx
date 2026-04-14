@@ -45,43 +45,35 @@ const Login = () => {
     setErrors({});
 
     try {
-      // Import authService for actual API call
       const { default: authService } = await import('../../services/authService');
       
-      try {
-        const response = await authService.login(email, password);
+      const response = await authService.login(email, password);
+      
+      if (response.success) {
+        login(response.user);
         
-        // Check if login was successful
-        if (response.success) {
-          // Store user data (tokens are in HTTP-only cookies)
-          login(response.user);
-          
-          // Check if account needs verification or approval
-          if (!response.user.isVerified) {
-            navigate('/verify-email', { state: { email } });
-            return;
-          }
-          
-          if (response.user.role === 'doctor' && response.user.status !== 'verified') {
-            navigate('/pending-approval');
-            return;
-          }
-          
-          // Login successful - redirect based on role
-          if (response.user?.role === 'doctor') {
-            navigate('/doctor/dashboard');
-          } else if (response.user?.role === 'admin') {
-            navigate('/admin/dashboard');
-          } else {
-            navigate('/patient/dashboard');
-          }
-        } else {
-          // Login failed - show error message
-          setErrors({ general: response.message || 'Invalid email or password' });
+        const userStatus = response.user.status;
+        const userRole = response.user.role;
+        
+        if (userStatus === 'PENDING_VERIFICATION') {
+          navigate('/verify-email', { state: { email } });
+          return;
         }
-      } catch (apiError) {
-        // Show API error message
-        setErrors({ general: apiError.message || 'Invalid email or password' });
+        
+        if (userRole === 'doctor' && userStatus === 'PENDING_ADMIN_APPROVAL') {
+          navigate('/pending-approval');
+          return;
+        }
+        
+        if (userRole === 'doctor') {
+          navigate('/doctor/dashboard');
+        } else if (userRole === 'admin') {
+          navigate('/admin/dashboard');
+        } else {
+          navigate('/patient/dashboard');
+        }
+      } else {
+        setErrors({ general: response.message || 'Invalid email or password' });
       }
     } catch (error) {
       setErrors({ general: error.message || 'Invalid email or password' });

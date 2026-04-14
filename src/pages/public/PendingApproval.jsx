@@ -3,26 +3,47 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/ui/Button';
 import logo from '../../assets/images/RSlogo2.png';
+import { USER_STATUS } from '../../services/authService';
 
 const PendingApproval = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const [countdown, setCountdown] = useState(5);
+  const { user, logout, checkApprovalStatus, userStatus } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
 
-  // Auto-redirect after countdown (for demo purposes)
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (userStatus === USER_STATUS.ACTIVE) {
+      if (user?.role === 'doctor') {
+        navigate('/doctor/dashboard');
+      } else {
+        navigate('/patient/dashboard');
+      }
+    } else if (userStatus === USER_STATUS.REJECTED) {
+      setStatusMessage('Your account has been rejected. Please contact support for more information.');
+    }
+  }, [userStatus]);
 
-    return () => clearInterval(timer);
-  }, []);
+  const handleCheckStatus = async () => {
+    setIsLoading(true);
+    setStatusMessage('');
+    
+    try {
+      const updatedUser = await checkApprovalStatus();
+      if (updatedUser) {
+        if (updatedUser.status === USER_STATUS.ACTIVE) {
+          navigate('/doctor/dashboard');
+        } else if (updatedUser.status === USER_STATUS.REJECTED) {
+          setStatusMessage('Your account has been rejected. Please contact support for more information.');
+        } else {
+          setStatusMessage('Your account is still pending approval. Please wait for admin review.');
+        }
+      }
+    } catch (error) {
+      setStatusMessage(error.message || 'Failed to check status. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -201,13 +222,11 @@ const PendingApproval = () => {
         {/* Action Buttons */}
         <div style={buttonContainerStyle}>
           <Button
-            onClick={() => {
-              // In a real app, this would check for approval status
-              alert('This is a demo. In production, this would check if your account has been approved.');
-            }}
+            onClick={handleCheckStatus}
             variant="primary"
+            disabled={isLoading}
           >
-            Check Approval Status
+            {isLoading ? 'Checking...' : 'Check Approval Status'}
           </Button>
           
           <Button
@@ -217,6 +236,12 @@ const PendingApproval = () => {
             Logout
           </Button>
         </div>
+        
+        {statusMessage && (
+          <div style={{ ...userInfoStyle, marginTop: '16px', color: statusMessage.includes('rejected') ? '#DB2777' : '#92400E' }}>
+            {statusMessage}
+          </div>
+        )}
         
         {/* Info Box */}
         <div style={infoBoxStyle}>

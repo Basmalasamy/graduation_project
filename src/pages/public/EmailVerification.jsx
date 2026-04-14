@@ -85,68 +85,33 @@ const EmailVerification = () => {
     setErrors({});
 
     try {
-      // Import authService for actual API call
-      const { default: authService } = await import('../../services/authService');
+      const authModule = await import('../../services/authService');
+      const authService = authModule.default;
       
-      try {
-        const response = await authService.verifyEmail(code);
+      const pendingUserData = localStorage.getItem('pendingUser');
+      const pendingUser = pendingUserData ? JSON.parse(pendingUserData) : {};
+      const userRole = pendingUser.role || location.state?.role;
+      
+      let response;
+      if (userRole === 'doctor') {
+        response = await authService.verifyDoctorEmail(code);
+      } else {
+        response = await authService.verifyPatientEmail(code);
+      }
+      
+      if (response.success) {
+        login(response.user);
+        localStorage.removeItem('pendingUser');
         
-        // Check response and handle accordingly
-        if (response.success) {
-          // If doctor, check if approved
-          if (response.user?.role === 'doctor' && !response.user.isApproved) {
-            navigate('/pending-approval');
-            return;
-          }
-          
-          // Login successful
-          login(response.user, response.token);
-          
-          // Redirect based on role
-          if (response.user?.role === 'doctor') {
-            navigate('/doctor/dashboard');
-          } else if (response.user?.role === 'admin') {
-            navigate('/admin/dashboard');
-          } else {
-            navigate('/patient/dashboard');
-          }
-        }
-      } catch (apiError) {
-        // Mock verification for demo
-        console.log('Using mock verification for demo');
-        
-        // Get pending user from localStorage
-        const pendingUserData = localStorage.getItem('pendingUser');
-        
-        // For demo, accept code "123456" or any 6-digit code
-        if (code.length === 6) {
-          const pendingUser = pendingUserData ? JSON.parse(pendingUserData) : {};
-          
-          // Simulate verification
-          const verifiedUser = {
-            ...pendingUser,
-            isVerified: true,
-            email: email || pendingUser.email,
-            isApproved: pendingUser.role !== 'doctor', // Doctors need admin approval
-          };
-          
-          const mockToken = 'verified-jwt-token-' + Date.now();
-          
-          // Store user data
-          login(verifiedUser, mockToken);
-          localStorage.removeItem('pendingUser');
-          
-          // Navigate based on role
-          if (verifiedUser.role === 'doctor') {
-            navigate('/pending-approval');
-          } else if (verifiedUser.role === 'admin') {
-            navigate('/admin/dashboard');
-          } else {
-            navigate('/patient/dashboard');
-          }
+        if (response.user?.role === 'doctor') {
+          navigate('/pending-approval');
+        } else if (response.user?.role === 'admin') {
+          navigate('/admin/dashboard');
         } else {
-          setErrors({ code: 'Invalid verification code' });
+          navigate('/patient/dashboard');
         }
+      } else {
+        setErrors({ code: response.message || 'Invalid verification code' });
       }
     } catch (error) {
       setErrors({ code: error.message || 'Verification failed. Please try again.' });
@@ -157,21 +122,35 @@ const EmailVerification = () => {
 
   const handleResendCode = async () => {
     setResendEnabled(false);
-    setResendTimer(60); // 60 seconds cooldown
+    setResendTimer(60);
+    setErrors({});
     
     try {
-      // Import authService for actual API call
-      const { default: authService } = await import('../../services/authService');
+      const authModule = await import('../../services/authService');
+      const authService = authModule.default;
       
-      try {
-        await authService.resendVerificationCode(email);
+      const pendingUserData = localStorage.getItem('pendingUser');
+      const pendingUser = pendingUserData ? JSON.parse(pendingUserData) : {};
+      const userRole = pendingUser.role || location.state?.role;
+      
+      let response;
+      if (userRole === 'doctor') {
+        response = await authService.resendDoctorVerificationCode();
+      } else {
+        response = await authService.resendPatientVerificationCode();
+      }
+      
+      if (response.success) {
         alert('Verification code sent! Please check your email.');
-      } catch (apiError) {
-        // Mock resend for demo
-        console.log('Mock: Verification code resent');
+      } else {
+        setErrors({ general: response.message || 'Failed to resend code. Please try again.' });
+        setResendEnabled(true);
+        setResendTimer(0);
       }
     } catch (error) {
-      console.error('Error resending code:', error);
+      setErrors({ general: error.message || 'Failed to resend code. Please try again.' });
+      setResendEnabled(true);
+      setResendTimer(0);
     }
   };
 

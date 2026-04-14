@@ -1,36 +1,35 @@
-// This file handles all login/register functions
 import api from './api';
 
-// Demo credentials for testing without backend
-const DEMO_USERS = [
-  { email: 'admin@demo.com', password: 'demo123', role: 'admin', name: 'Admin User', isVerified: true, status: 'verified' },
-  { email: 'doctor@demo.com', password: 'demo123', role: 'doctor', name: 'Dr. John Smith', isVerified: true, status: 'verified' },
-  { email: 'patient@demo.com', password: 'demo123', role: 'patient', name: 'Jane Patient', isVerified: true, status: 'verified' },
-];
+export const USER_STATUS = {
+  PENDING_VERIFICATION: 'PENDING_VERIFICATION',
+  PENDING_ADMIN_APPROVAL: 'PENDING_ADMIN_APPROVAL',
+  ACTIVE: 'ACTIVE',
+  REJECTED: 'REJECTED',
+};
+
+const DEVELOPMENT_MODE = true;
+
+const devAuthSimulate = (data, delay = 800) => {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(data);
+    }, delay);
+  });
+};
 
 const authService = {
-  // Login function - sends email and password to backend
-  // Backend returns tokens in HTTP-only cookies, not in response body
   login: async (email, password) => {
-    // Check for demo credentials first
-    const demoUser = DEMO_USERS.find(u => u.email === email && u.password === password);
-    if (demoUser) {
-      const { password: _, ...userWithoutPassword } = demoUser;
-      localStorage.setItem('user', JSON.stringify(userWithoutPassword));
-      return {
-        success: true,
-        user: userWithoutPassword
-      };
+    if (DEVELOPMENT_MODE) {
+      if (email && password) {
+        return devAuthSimulate({ success: false, message: 'Invalid email or password' });
+      }
     }
-    
     try {
       const response = await api.post('/auth/login', {
         email,
         password
       });
       
-      // If login successful, save user data from response
-      // Tokens are stored in HTTP-only cookies by the backend
       if (response.data.success) {
         localStorage.setItem('user', JSON.stringify(response.data.user));
       }
@@ -41,8 +40,16 @@ const authService = {
     }
   },
 
-  // Patient Registration
   registerPatient: async (userData) => {
+    if (DEVELOPMENT_MODE) {
+      const pendingUser = {
+        email: userData.email,
+        role: 'patient',
+        status: USER_STATUS.PENDING_VERIFICATION,
+      };
+      localStorage.setItem('pendingUser', JSON.stringify(pendingUser));
+      return devAuthSimulate({ success: true, message: 'Verification code sent' });
+    }
     try {
       const response = await api.post('/auth/patient/signup', userData);
       return response.data;
@@ -51,8 +58,16 @@ const authService = {
     }
   },
 
-  // Doctor Registration
   registerDoctor: async (userData) => {
+    if (DEVELOPMENT_MODE) {
+      const pendingUser = {
+        email: userData.email,
+        role: 'doctor',
+        status: USER_STATUS.PENDING_VERIFICATION,
+      };
+      localStorage.setItem('pendingUser', JSON.stringify(pendingUser));
+      return devAuthSimulate({ success: true, message: 'Verification code sent' });
+    }
     try {
       const response = await api.post('/auth/doctor/signup', userData);
       return response.data;
@@ -61,14 +76,27 @@ const authService = {
     }
   },
 
-  // Verify patient email with verification code
   verifyPatientEmail: async (code) => {
+    if (DEVELOPMENT_MODE) {
+      const pendingUserData = localStorage.getItem('pendingUser');
+      const pendingUser = pendingUserData ? JSON.parse(pendingUserData) : {};
+      
+      if (code.length === 6) {
+        const verifiedUser = {
+          ...pendingUser,
+          isVerified: true,
+          status: USER_STATUS.ACTIVE,
+          fullName: pendingUser.fullName || 'Patient User',
+        };
+        return devAuthSimulate({ success: true, user: verifiedUser });
+      }
+      return { success: false, message: 'Invalid verification code' };
+    }
     try {
       const response = await api.post('/auth/patient/verify-email', {
         code
       });
       
-      // After verification, tokens are in cookies, just save user
       if (response.data.success && response.data.user) {
         localStorage.setItem('user', JSON.stringify(response.data.user));
       }
@@ -79,14 +107,27 @@ const authService = {
     }
   },
 
-  // Verify doctor email with verification code
   verifyDoctorEmail: async (code) => {
+    if (DEVELOPMENT_MODE) {
+      const pendingUserData = localStorage.getItem('pendingUser');
+      const pendingUser = pendingUserData ? JSON.parse(pendingUserData) : {};
+      
+      if (code.length === 6) {
+        const verifiedUser = {
+          ...pendingUser,
+          isVerified: true,
+          status: USER_STATUS.PENDING_ADMIN_APPROVAL,
+          fullName: pendingUser.fullName || 'Doctor User',
+        };
+        return devAuthSimulate({ success: true, user: verifiedUser });
+      }
+      return { success: false, message: 'Invalid verification code' };
+    }
     try {
       const response = await api.post('/auth/doctor/verify-email', {
         code
       });
       
-      // After verification, tokens are in cookies, just save user
       if (response.data.success && response.data.user) {
         localStorage.setItem('user', JSON.stringify(response.data.user));
       }
@@ -97,8 +138,10 @@ const authService = {
     }
   },
 
-  // Resend verification code for patient
   resendPatientVerificationCode: async () => {
+    if (DEVELOPMENT_MODE) {
+      return devAuthSimulate({ success: true, message: 'Verification code resent' });
+    }
     try {
       const response = await api.post('/auth/patient/resend-code');
       return response.data;
@@ -107,8 +150,10 @@ const authService = {
     }
   },
 
-  // Resend verification code for doctor
   resendDoctorVerificationCode: async () => {
+    if (DEVELOPMENT_MODE) {
+      return devAuthSimulate({ success: true, message: 'Verification code resent' });
+    }
     try {
       const response = await api.post('/auth/doctor/resend-code');
       return response.data;
@@ -186,20 +231,37 @@ const authService = {
     return user?.role || null;
   },
 
-  // Check if user is verified
-  isVerified: () => {
+  getUserStatus: () => {
     const user = authService.getCurrentUser();
-    return user?.isVerified !== false;
+    return user?.status || USER_STATUS.PENDING_VERIFICATION;
   },
 
-  // Check if user is approved (for doctors)
-  isApproved: () => {
-    const user = authService.getCurrentUser();
-    // Patients are automatically approved
-    if (user?.role === 'patient') return true;
-    // Admins don't need approval
-    if (user?.role === 'admin') return true;
-    return user?.status === 'verified';
+  checkVerificationStatus: async () => {
+    try {
+      const response = await api.get('/auth/verification-status');
+      if (response.data.success) {
+        const user = response.data.user;
+        localStorage.setItem('user', JSON.stringify(user));
+        return user;
+      }
+      return null;
+    } catch (error) {
+      throw error.response?.data?.message || 'Failed to check verification status.';
+    }
+  },
+
+  checkApprovalStatus: async () => {
+    try {
+      const response = await api.get('/auth/approval-status');
+      if (response.data.success) {
+        const user = response.data.user;
+        localStorage.setItem('user', JSON.stringify(user));
+        return user;
+      }
+      return null;
+    } catch (error) {
+      throw error.response?.data?.message || 'Failed to check approval status.';
+    }
   }
 };
 

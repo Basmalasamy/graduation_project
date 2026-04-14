@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import authService from '../services/authService';
+import authService, { USER_STATUS } from '../services/authService';
 
 const AuthContext = createContext(null);
 
@@ -15,11 +15,18 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [isVerified, setIsVerified] = useState(true);
-  const [isApproved, setIsApproved] = useState(true);
+  const [userStatus, setUserStatus] = useState(USER_STATUS.PENDING_VERIFICATION);
+
+  const getIsVerified = (status) => {
+    return status === USER_STATUS.ACTIVE || status === USER_STATUS.PENDING_ADMIN_APPROVAL;
+  };
+
+  const getIsApproved = (status, role) => {
+    if (role === 'patient' || role === 'admin') return true;
+    return status === USER_STATUS.ACTIVE;
+  };
 
   useEffect(() => {
-    // Check for existing user in localStorage (tokens are in HTTP-only cookies)
     const savedUser = localStorage.getItem('user');
     
     if (savedUser) {
@@ -27,9 +34,7 @@ export const AuthProvider = ({ children }) => {
         const parsedUser = JSON.parse(savedUser);
         setUser(parsedUser);
         setIsLoggedIn(true);
-        setIsVerified(parsedUser.isVerified !== false);
-        // For patients, they're auto-approved. For doctors, check status
-        setIsApproved(parsedUser.role === 'patient' || parsedUser.role === 'admin' || parsedUser.status === 'verified');
+        setUserStatus(parsedUser.status || USER_STATUS.PENDING_VERIFICATION);
       } catch (e) {
         localStorage.removeItem('user');
       }
@@ -38,17 +43,14 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const login = (userData) => {
-    // Store user data (tokens are in HTTP-only cookies from the API)
     localStorage.setItem('user', JSON.stringify(userData));
     
     setUser(userData);
     setIsLoggedIn(true);
-    setIsVerified(userData.isVerified !== false);
-    setIsApproved(userData.role === 'patient' || userData.role === 'admin' || userData.status === 'verified');
+    setUserStatus(userData.status || USER_STATUS.PENDING_VERIFICATION);
   };
 
   const logout = async () => {
-    // Call the logout API to clear cookies
     try {
       await authService.logout();
     } catch (error) {
@@ -61,37 +63,54 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('pendingUser');
     setUser(null);
     setIsLoggedIn(false);
-    setIsVerified(true);
-    setIsApproved(true);
+    setUserStatus(USER_STATUS.PENDING_VERIFICATION);
   };
 
   const updateUser = (userData) => {
-    // Update user data while keeping the session
     localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
+    setUserStatus(userData.status || USER_STATUS.PENDING_VERIFICATION);
+  };
+
+  const checkVerificationStatus = async () => {
+    try {
+      const updatedUser = await authService.checkVerificationStatus();
+      if (updatedUser) {
+        updateUser(updatedUser);
+        return updatedUser;
+      }
+      return null;
+    } catch (error) {
+      console.error('Verification check error:', error);
+      return null;
+    }
   };
 
   const checkApprovalStatus = async () => {
-    // Call the backend to check if doctor is approved
-    // Note: This would need a backend endpoint. For now, check local user data
-    const currentUser = authService.getCurrentUser();
-    if (currentUser) {
-      const approved = currentUser.role === 'patient' || currentUser.role === 'admin' || currentUser.status === 'verified';
-      setIsApproved(approved);
-      return approved;
+    try {
+      const updatedUser = await authService.checkApprovalStatus();
+      if (updatedUser) {
+        updateUser(updatedUser);
+        return updatedUser;
+      }
+      return null;
+    } catch (error) {
+      console.error('Approval check error:', error);
+      return null;
     }
-    return false;
   };
 
   const value = {
     user,
     isLoggedIn,
     loading,
-    isVerified,
-    isApproved,
+    userStatus,
+    isVerified: getIsVerified(userStatus),
+    isApproved: getIsApproved(userStatus, user?.role),
     login,
     logout,
     updateUser,
+    checkVerificationStatus,
     checkApprovalStatus,
   };
 
