@@ -8,21 +8,26 @@ const AdminDashboard = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   
-  // Mock data for pending users (in real app, this would come from API)
-  const [pendingPatients, setPendingPatients] = useState([
-    { id: 1, name: 'John Smith', email: 'john@example.com', phone: '+1234567890', dateOfBirth: '1990-05-15', status: 'pending' },
-    { id: 2, name: 'Sarah Johnson', email: 'sarah@example.com', phone: '+1234567891', dateOfBirth: '1985-08-22', status: 'pending' },
-    { id: 3, name: 'Mike Wilson', email: 'mike@example.com', phone: '+1234567892', dateOfBirth: '1992-03-10', status: 'pending' },
-  ]);
-  
-  const [pendingDoctors, setPendingDoctors] = useState([
-    { id: 4, name: 'Dr. Emily Brown', email: 'emily@doctor.com', phone: '+1234567893', specialty: 'Cardiology', status: 'pending' },
-    { id: 5, name: 'Dr. David Lee', email: 'david@doctor.com', phone: '+1234567894', specialty: 'Neurology', status: 'pending' },
-    { id: 6, name: 'Dr. Lisa Chen', email: 'lisa@doctor.com', phone: '+1234567895', specialty: 'Pediatrics', status: 'pending' },
-  ]);
+  const [pendingDoctors, setPendingDoctors] = useState([]);
+  const [pendingPatients, setPendingPatients] = useState([]);
   
   const [activeTab, setActiveTab] = useState('doctors');
   const [notification, setNotification] = useState(null);
+  const fetchPendingDoctors = async () => {
+  try {
+    const { default: authService } = await import('../../services/authService');
+    const res = await authService.getPendingDoctors();
+
+    if (res.success) {
+      setPendingDoctors(res.doctors || []);
+    }
+  } catch (error) {
+    console.error("Error fetching doctors:", error);
+  }
+};
+useEffect(() => {
+  fetchPendingDoctors();
+}, []);
 
   // Show notification
   const showNotification = (message, type = 'success') => {
@@ -31,24 +36,36 @@ const AdminDashboard = () => {
   };
 
   // Approve user
-  const handleApprove = (userId, userType) => {
-    if (userType === 'doctor') {
-      setPendingDoctors(prev => prev.filter(d => d.id !== userId));
-    } else {
-      setPendingPatients(prev => prev.filter(p => p.id !== userId));
+  const handleApprove = async (doctorId) => {
+  try {
+    const { default: authService } = await import('../../services/authService');
+
+    const res = await authService.approveDoctor(doctorId);
+
+    if (res.success) {
+      showNotification("Doctor approved ✅");
+      fetchPendingDoctors();
     }
-    showNotification(`User has been approved successfully!`);
-  };
+  } catch (error) {
+    showNotification("Error approving doctor ❌", "error");
+  }
+};;
 
   // Reject user
-  const handleReject = (userId, userType) => {
-    if (userType === 'doctor') {
-      setPendingDoctors(prev => prev.filter(d => d.id !== userId));
-    } else {
-      setPendingPatients(prev => prev.filter(p => p.id !== userId));
+  const handleReject = async (doctorId) => {
+  try {
+    const { default: authService } = await import('../../services/authService');
+
+    const res = await authService.rejectDoctor(doctorId);
+
+    if (res.success) {
+      showNotification("Doctor rejected ❌");
+      fetchPendingDoctors();
     }
-    showNotification(`User has been rejected.`);
-  };
+  } catch (error) {
+    showNotification("Error rejecting doctor ❌", "error");
+  }
+};
 
   const handleLogout = () => {
     logout();
@@ -324,7 +341,7 @@ const AdminDashboard = () => {
                     <div style={actionButtonsStyle}>
                       <button 
                         style={approveButtonStyle}
-                        onClick={() => handleApprove(doctor.id, 'doctor')}
+                        onClick={() => handleApprove(doctor.id)}
                         onMouseOver={(e) => e.target.style.backgroundColor = '#059669'}
                         onMouseOut={(e) => e.target.style.backgroundColor = '#10B981'}
                       >
@@ -332,7 +349,7 @@ const AdminDashboard = () => {
                       </button>
                       <button 
                         style={rejectButtonStyle}
-                        onClick={() => handleReject(doctor.id, 'doctor')}
+                        onClick={() => handleReject(doctor.id)}
                         onMouseOver={(e) => e.target.style.backgroundColor = '#DC2626'}
                         onMouseOut={(e) => e.target.style.backgroundColor = '#EF4444'}
                       >

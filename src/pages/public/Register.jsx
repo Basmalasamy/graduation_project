@@ -15,7 +15,7 @@ const Register = () => {
     password: '',
     confirmPassword: '',
     phoneNumber: '',
-    dateOfBirth: '',
+  
   });
   
   const [errors, setErrors] = useState({});
@@ -56,18 +56,7 @@ const Register = () => {
       newErrors.phoneNumber = 'Please enter a valid phone number';
     }
     
-    if (!formData.dateOfBirth) {
-      newErrors.dateOfBirth = 'Date of birth is required';
-    } else {
-      const birthDate = new Date(formData.dateOfBirth);
-      const today = new Date();
-      const age = today.getFullYear() - birthDate.getFullYear();
-      if (birthDate > today) {
-        newErrors.dateOfBirth = 'Date of birth cannot be in the future';
-      } else if (age < 13) {
-        newErrors.dateOfBirth = 'You must be at least 13 years old';
-      }
-    }
+    
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -98,13 +87,12 @@ const Register = () => {
     try {
       // Prepare registration data
       const registrationData = {
-        fullName: formData.fullName,
+        full_name: formData.fullName,
         email: formData.email,
         password: formData.password,
-        phoneNumber: formData.phoneNumber,
-        dateOfBirth: formData.dateOfBirth,
-        role: selectedRole,
-      };
+        confirm_password: formData.confirmPassword,
+        phone: formData.phoneNumber,
+};
 
       // Import authService for actual API call
       const { default: authService } = await import('../../services/authService');
@@ -337,15 +325,7 @@ const Register = () => {
             required
           />
           
-          <Input
-            label="Date of Birth"
-            type="date"
-            name="dateOfBirth"
-            value={formData.dateOfBirth}
-            onChange={handleChange}
-            error={errors.dateOfBirth}
-            required
-          />
+          
           
           <Button
             type="submit"
