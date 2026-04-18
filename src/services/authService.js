@@ -89,10 +89,11 @@ const forgotPassword = async (email) => {
 // ===============================
 // 🔐 RESET PASSWORD (CONFIRM)
 // ===============================
-const resetPassword = async (token, newPassword) => {
+const resetPassword = async (data) => {
   const res = await API.post("/auth/reset-password", {
-    token,
-    new_password: newPassword,
+    email: data.email,
+    code: data.code,
+    new_password: data.new_password,
   });
   return res.data;
 };

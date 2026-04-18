@@ -26,186 +26,77 @@ const ForgotPassword = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    if (!validateEmail()) {
-      return;
-    }
+    if (!validateEmail()) return;
 
     setIsLoading(true);
     setErrors({});
 
     try {
-      // Import authService for actual API call
       const { default: authService } = await import('../../services/authService');
-      
-      try {
-        await authService.forgotPassword(email);
-        setEmailSent(true);
-      } catch (apiError) {
-        // Mock for demo
-        console.log('Mock: Password reset email sent');
-        setEmailSent(true);
-      }
+
+      await authService.forgotPassword(email);
+
+      // ✅ show success
+      setEmailSent(true);
+
+      // 🔥 redirect بعد 2 ثانية
+      setTimeout(() => {
+        navigate('/reset-password', {
+          state: { email }
+        });
+      }, 2000);
+
     } catch (error) {
-      setErrors({ general: error.message || 'Failed to send reset email. Please try again.' });
+      setErrors({
+        general:
+          error.response?.data?.error ||
+          error.message ||
+          'Failed to send code. Please try again.'
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
-  const containerStyle = {
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FCE7F3',
-    padding: '20px',
-  };
-
-  const cardContainerStyle = {
-    backgroundColor: '#ffffff',
-    padding: '48px',
-    borderRadius: '16px',
-    boxShadow: '0 10px 40px rgba(219, 39, 119, 0.15)',
-    width: '100%',
-    maxWidth: '420px',
-    textAlign: 'center',
-  };
-
-  const logoContainerStyle = {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '12px',
-    marginBottom: '24px',
-  };
-
-  const logoImageStyle = {
-    width: '60px',
-    height: '60px',
-    objectFit: 'contain',
-  };
-
-  const logoTextStyle = {
-    fontSize: '28px',
-    fontWeight: '700',
-    color: '#831843',
-    letterSpacing: '-0.5px',
-  };
-
-  const logoSubtitleStyle = {
-    fontSize: '14px',
-    color: '#9D174D',
-    marginTop: '2px',
-  };
-
-  const iconStyle = {
-    width: '80px',
-    height: '80px',
-    borderRadius: '50%',
-    backgroundColor: '#FCE7F3',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    margin: '0 auto 24px',
-    fontSize: '36px',
-  };
-
-  const titleStyle = {
-    fontSize: '24px',
-    fontWeight: '700',
-    color: '#831843',
-    marginBottom: '12px',
-  };
-
-  const descriptionStyle = {
-    fontSize: '14px',
-    color: '#9D174D',
-    marginBottom: '32px',
-    lineHeight: '1.6',
-  };
-
-  const successStyle = {
-    backgroundColor: '#ECFDF5',
-    border: '1px solid #10B981',
-    borderRadius: '8px',
-    padding: '16px',
-    marginBottom: '24px',
-    color: '#065F46',
-    fontSize: '14px',
-  };
-
-  const successIconStyle = {
-    fontSize: '48px',
-    marginBottom: '16px',
-  };
-
-  const errorBannerStyle = {
-    backgroundColor: '#FCE7F2',
-    border: '1px solid #DB2777',
-    borderRadius: '8px',
-    padding: '12px',
-    marginBottom: '16px',
-    color: '#DB2777',
-    fontSize: '14px',
-    textAlign: 'center',
-  };
-
-  const footerStyle = {
-    marginTop: '24px',
-    fontSize: '14px',
-    color: '#9D174D',
-  };
-
-  const linkStyle = {
-    color: '#DB2777',
-    textDecoration: 'none',
-    fontWeight: '500',
-    cursor: 'pointer',
-  };
-
+  // ================= SUCCESS SCREEN =================
   if (emailSent) {
     return (
       <div style={containerStyle}>
         <div style={cardContainerStyle}>
-          {/* Logo with Text - Center Left */}
+          
           <div style={logoContainerStyle}>
-            <img 
-              src={logo} 
-              alt="Rossy Resilience Logo" 
-              style={logoImageStyle}
-            />
-            <div>
-              <h1 style={logoTextStyle}>Rossy Resilience</h1>
-            </div>
+            <img src={logo} alt="logo" style={logoImageStyle} />
+            <h1 style={logoTextStyle}>Rossy Resilience</h1>
           </div>
           <p style={logoSubtitleStyle}>Your Health, Our Priority</p>
           
-          {/* Success Icon */}
-          <div style={successIconStyle}>✅</div>
+          <div style={successIconStyle}>📩</div>
           
           <h2 style={titleStyle}>Check Your Email</h2>
           <p style={descriptionStyle}>
-            We've sent password reset instructions to<br />
+            We've sent a verification code to<br />
             <strong>{email}</strong>
           </p>
           
           <div style={successStyle}>
-            Please check your inbox and click the link to reset your password. 
-            If you don't see the email, check your spam folder.
+            Enter the 6-digit code to reset your password.  
+            Don't forget to check your spam folder.
           </div>
-          
+
           <Button
-            onClick={() => navigate('/login')}
+            onClick={() =>
+              navigate('/reset-password', { state: { email } })
+            }
             variant="primary"
             style={{ width: '100%' }}
           >
-            Back to Login
+            Enter Code
           </Button>
-          
+
           <div style={footerStyle}>
             <p>
-              Didn't receive the email?{' '}
-              <button 
+              Didn't receive the code?{' '}
+              <button
                 onClick={() => setEmailSent(false)}
                 style={{ background: 'none', border: 'none', ...linkStyle }}
               >
@@ -218,28 +109,22 @@ const ForgotPassword = () => {
     );
   }
 
+  // ================= FORM =================
   return (
     <div style={containerStyle}>
       <div style={cardContainerStyle}>
-        {/* Logo with Text - Center Left */}
+        
         <div style={logoContainerStyle}>
-          <img 
-            src={logo} 
-            alt="Rossy Resilience Logo" 
-            style={logoImageStyle}
-          />
-          <div>
-            <h1 style={logoTextStyle}>Rossy Resilience</h1>
-          </div>
+          <img src={logo} alt="logo" style={logoImageStyle} />
+          <h1 style={logoTextStyle}>Rossy Resilience</h1>
         </div>
         <p style={logoSubtitleStyle}>Your Health, Our Priority</p>
         
-        {/* Lock Icon */}
         <div style={iconStyle}>🔐</div>
         
         <h2 style={titleStyle}>Forgot Password?</h2>
         <p style={descriptionStyle}>
-          No worries, we'll send you reset instructions
+          Enter your email and we’ll send you a verification code
         </p>
         
         {errors.general && (
@@ -264,7 +149,7 @@ const ForgotPassword = () => {
             disabled={isLoading}
             style={{ width: '100%', marginTop: '8px' }}
           >
-            {isLoading ? 'Sending...' : 'Send Reset Link'}
+            {isLoading ? 'Sending...' : 'Send Code'}
           </Button>
         </form>
         
@@ -281,4 +166,94 @@ const ForgotPassword = () => {
   );
 };
 
+// ================= STYLES =================
+const containerStyle = {
+  minHeight: '100vh',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: '#FCE7F3',
+  padding: '20px',
+};
+
+const cardContainerStyle = {
+  backgroundColor: '#ffffff',
+  padding: '48px',
+  borderRadius: '16px',
+  boxShadow: '0 10px 40px rgba(219, 39, 119, 0.15)',
+  width: '100%',
+  maxWidth: '420px',
+  textAlign: 'center',
+};
+
+const logoContainerStyle = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '12px',
+  marginBottom: '24px',
+};
+
+const logoImageStyle = {
+  width: '60px',
+  height: '60px',
+};
+
+const logoTextStyle = {
+  fontSize: '28px',
+  fontWeight: '700',
+  color: '#831843',
+};
+
+const logoSubtitleStyle = {
+  fontSize: '14px',
+  color: '#9D174D',
+};
+
+const iconStyle = {
+  fontSize: '36px',
+  marginBottom: '24px',
+};
+
+const titleStyle = {
+  fontSize: '24px',
+  fontWeight: '700',
+  color: '#831843',
+};
+
+const descriptionStyle = {
+  fontSize: '14px',
+  color: '#9D174D',
+  marginBottom: '32px',
+};
+
+const successStyle = {
+  backgroundColor: '#ECFDF5',
+  border: '1px solid #10B981',
+  padding: '16px',
+  marginBottom: '24px',
+};
+
+const successIconStyle = {
+  fontSize: '48px',
+  marginBottom: '16px',
+};
+
+const errorBannerStyle = {
+  backgroundColor: '#FCE7F2',
+  border: '1px solid #DB2777',
+  padding: '12px',
+  marginBottom: '16px',
+};
+
+const footerStyle = {
+  marginTop: '24px',
+};
+
+const linkStyle = {
+  color: '#DB2777',
+  cursor: 'pointer',
+};
+
 export default ForgotPassword;
+
