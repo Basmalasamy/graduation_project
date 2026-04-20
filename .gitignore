@@ -31,3 +31,4 @@ breast_cancer_resnet50/
 supabase.tar.gz
 supabase/.temp/
 backup.sql
+node_modules

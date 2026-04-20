@@ -4,6 +4,8 @@ from app import db
 import enum
 
 
+
+
 # ─── Enums ────────────────────────────────────────────────
 
 class UserRole(enum.Enum):
@@ -53,3 +55,6 @@ class User(db.Model):
             "email_verified": self.email_verified,
             "created_at":     self.created_at.isoformat()
         }
+    
+
+    
